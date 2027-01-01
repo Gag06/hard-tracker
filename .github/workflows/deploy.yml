@@ -1,9 +1,9 @@
 # Builds the web app and publishes it to GitHub Pages on every push to main.
-name: Deploy to GitHub Pages
+name: Preview build
 
 on:
   push:
-    branches: [main]
+    branches: [red-look]
   workflow_dispatch:
 
 permissions:
@@ -12,15 +12,12 @@ permissions:
   id-token: write
 
 concurrency:
-  group: pages
+  group: preview
   cancel-in-progress: true
 
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2
@@ -29,9 +26,13 @@ jobs:
           cache: true
       - run: flutter pub get
       - run: flutter test
-      - run: flutter build web --release --base-href /hard-tracker/
-      - uses: actions/upload-pages-artifact@v3
+      - run: dart format lib test
+      - run: flutter analyze --no-fatal-infos
+      - run: flutter build web --release --base-href / --no-web-resources-cdn
+      - uses: actions/upload-artifact@v4
         with:
-          path: build/web
-      - id: deployment
-        uses: actions/deploy-pages@v4
+          name: preview
+          path: |
+            build/web
+            lib
+            test
