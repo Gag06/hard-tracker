@@ -478,7 +478,7 @@ class _TrackerPageState extends State<TrackerPage> with WidgetsBindingObserver {
           trailing: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              if (photo != null)
+              if (isPhoto && photo != null)
                 GestureDetector(
                   onTap: () => _openPhoto(day),
                   child: ClipRRect(
