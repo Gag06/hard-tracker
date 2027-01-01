@@ -23,7 +23,17 @@ void main() {
     await tester.pump();
     expect(find.text('of 75'), findsOneWidget);
     await tester.ensureVisible(find.text('No alcohol'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('No alcohol'));
+    await tester.pumpAndSettle();
+    expect(find.text('1 of 7 done'), findsOneWidget);
+
+    await tester.ensureVisible(find.text('Calendar'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Calendar'));
+    await tester.pumpAndSettle();
+    expect(find.text('0 of 75 days done'), findsOneWidget);
+    await tester.tap(find.text('1'));
     await tester.pumpAndSettle();
     expect(find.text('1 of 7 done'), findsOneWidget);
   });

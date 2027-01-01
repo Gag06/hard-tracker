@@ -9,10 +9,10 @@ import 'store.dart';
 
 const _bg = Color(0xFF000000);
 const _card = Color(0xFF161618);
-const _cardDone = Color(0xFF2E0C0F);
+const _cardDone = Color(0xFF26080B);
 const _line = Color(0xFF38383C);
-const _accent = Color(0xFFFF3B3B); // ring and icons
-const _fill = Color(0xFFD71920); // behind white text
+const _accent = Color(0xFFC0141F); // ring and icons
+const _fill = Color(0xFF9E0F18); // behind white text
 const _muted = Color(0xFFA8A8AE);
 const _warn = Color(0xFFFFB45C);
 
@@ -44,6 +44,9 @@ class HardTrackerApp extends StatelessWidget {
           onSurface: Colors.white,
         ),
         fontFamily: 'Barlow',
+        textButtonTheme: TextButtonThemeData(
+          style: TextButton.styleFrom(foregroundColor: Colors.white),
+        ),
         filledButtonTheme: FilledButtonThemeData(
           style: FilledButton.styleFrom(
             backgroundColor: _fill,
@@ -283,10 +286,20 @@ class _TrackerPageState extends State<TrackerPage> with WidgetsBindingObserver {
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
       children: [
-        Text(
-          day == today ? 'Today' : 'Looking back',
-          textAlign: TextAlign.center,
-          style: const TextStyle(color: _muted, fontSize: 16),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text(day == today ? 'Today' : 'Looking back', style: _heading),
+            OutlinedButton.icon(
+              onPressed: () => _openCalendar(day, today),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: Colors.white,
+                side: const BorderSide(color: _line),
+              ),
+              icon: const Icon(Icons.calendar_month),
+              label: const Text('Calendar'),
+            ),
+          ],
         ),
         const SizedBox(height: 10),
         Row(
@@ -339,13 +352,6 @@ class _TrackerPageState extends State<TrackerPage> with WidgetsBindingObserver {
             ),
           ]),
         for (final task in tasks) _taskRow(task, day),
-        const SizedBox(height: 28),
-        const Text(
-          'All 75 days',
-          style: _heading,
-        ),
-        const SizedBox(height: 12),
-        _dayGrid(day, today),
         if (_photos.isNotEmpty) ...[
           const SizedBox(height: 28),
           const Text(
@@ -447,47 +453,18 @@ class _TrackerPageState extends State<TrackerPage> with WidgetsBindingObserver {
     );
   }
 
-  Widget _dayGrid(int viewing, int today) {
-    return GridView.count(
-      crossAxisCount: 10,
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      mainAxisSpacing: 5,
-      crossAxisSpacing: 5,
-      children: [
-        for (var d = 1; d <= totalDays; d++)
-          GestureDetector(
-            onTap: d <= today
-                ? () => setState(() => _viewing = d == today ? null : d)
-                : null,
-            child: Container(
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: _challenge.isComplete(d) ? _fill : _card,
-                borderRadius: BorderRadius.circular(6),
-                border: Border.all(
-                  width: d == viewing ? 2 : 1,
-                  color: d == viewing
-                      ? Colors.white
-                      : d < today && !_challenge.isComplete(d)
-                      ? _warn
-                      : _line,
-                ),
-              ),
-              child: Text(
-                '$d',
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: _challenge.isComplete(d) || d <= today
-                      ? Colors.white
-                      : _muted,
-                ),
-              ),
-            ),
-          ),
-      ],
+  Future<void> _openCalendar(int viewing, int today) async {
+    final picked = await Navigator.of(context).push<int>(
+      MaterialPageRoute(
+        builder: (_) => CalendarPage(
+          challenge: _challenge,
+          viewing: viewing,
+          today: today,
+        ),
+      ),
     );
+    if (picked == null || !mounted) return;
+    setState(() => _viewing = picked == today ? null : picked);
   }
 
   Widget _photoStrip() {
@@ -517,6 +494,134 @@ class _TrackerPageState extends State<TrackerPage> with WidgetsBindingObserver {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// All 75 days. Tapping one goes back to the checklist for that day.
+class CalendarPage extends StatelessWidget {
+  const CalendarPage({
+    super.key,
+    required this.challenge,
+    required this.viewing,
+    required this.today,
+  });
+
+  final Challenge challenge;
+  final int viewing;
+  final int today;
+
+  @override
+  Widget build(BuildContext context) {
+    var finished = 0;
+    for (var d = 1; d <= totalDays; d++) {
+      if (challenge.isComplete(d)) finished++;
+    }
+    return Scaffold(
+      appBar: AppBar(
+        backgroundColor: _bg,
+        title: const Text('Calendar', style: _heading),
+      ),
+      body: SafeArea(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 520),
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+              children: [
+                Text(
+                  '$finished of $totalDays days done',
+                  style: const TextStyle(fontSize: 18, color: _muted),
+                ),
+                const SizedBox(height: 16),
+                GridView.count(
+                  crossAxisCount: 7,
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  mainAxisSpacing: 6,
+                  crossAxisSpacing: 6,
+                  children: [
+                    for (var d = 1; d <= totalDays; d++) _cell(context, d),
+                  ],
+                ),
+                const SizedBox(height: 20),
+                const Wrap(
+                  spacing: 20,
+                  runSpacing: 8,
+                  children: [
+                    _Key(fill: _fill, border: _fill, label: 'Done'),
+                    _Key(fill: _card, border: _warn, label: 'Not finished'),
+                    _Key(fill: _card, border: Colors.white, label: 'Viewing'),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _cell(BuildContext context, int d) {
+    final complete = challenge.isComplete(d);
+    final missed = d < today && !complete;
+    return Material(
+      color: complete ? _fill : _card,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(8),
+        side: BorderSide(
+          width: d == viewing ? 2.5 : 1.5,
+          color: d == viewing
+              ? Colors.white
+              : missed
+              ? _warn
+              : complete
+              ? _fill
+              : _card,
+        ),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: d <= today ? () => Navigator.pop(context, d) : null,
+        child: Center(
+          child: Text(
+            '$d',
+            style: TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w600,
+              color: d <= today ? Colors.white : _muted,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Key extends StatelessWidget {
+  const _Key({required this.fill, required this.border, required this.label});
+
+  final Color fill;
+  final Color border;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 16,
+          height: 16,
+          decoration: BoxDecoration(
+            color: fill,
+            border: Border.all(color: border, width: 1.5),
+            borderRadius: BorderRadius.circular(4),
+          ),
+        ),
+        const SizedBox(width: 8),
+        Text(label, style: const TextStyle(color: _muted)),
+      ],
     );
   }
 }
