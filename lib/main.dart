@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
@@ -6,12 +7,22 @@ import 'package:material_ui/material_ui.dart';
 import 'challenge.dart';
 import 'store.dart';
 
-const _bg = Color(0xFF111412);
-const _card = Color(0xFF1C211E);
-const _line = Color(0xFF343B37);
-const _accent = Color(0xFFB8F04A);
-const _muted = Color(0xFFA3ADA7);
+const _bg = Color(0xFF000000);
+const _card = Color(0xFF161618);
+const _cardDone = Color(0xFF2E0C0F);
+const _line = Color(0xFF38383C);
+const _accent = Color(0xFFFF3B3B); // ring and icons
+const _fill = Color(0xFFD71920); // behind white text
+const _muted = Color(0xFFA8A8AE);
 const _warn = Color(0xFFFFB45C);
+
+const _bigFont = 'BarlowCondensed';
+
+const _heading = TextStyle(
+  fontFamily: _bigFont,
+  fontSize: 26,
+  fontWeight: FontWeight.w800,
+);
 
 void main() => runApp(const HardTrackerApp());
 
@@ -28,8 +39,16 @@ class HardTrackerApp extends StatelessWidget {
           seedColor: _accent,
           brightness: Brightness.dark,
           primary: _accent,
-          onPrimary: _bg,
-          surface: _bg,
+          onPrimary: Colors.white,
+          surface: _card,
+          onSurface: Colors.white,
+        ),
+        fontFamily: 'Barlow',
+        filledButtonTheme: FilledButtonThemeData(
+          style: FilledButton.styleFrom(
+            backgroundColor: _fill,
+            foregroundColor: Colors.white,
+          ),
         ),
         scaffoldBackgroundColor: _bg,
       ),
@@ -214,8 +233,13 @@ class _TrackerPageState extends State<TrackerPage> with WidgetsBindingObserver {
       padding: const EdgeInsets.fromLTRB(20, 48, 20, 32),
       children: [
         const Text(
-          '75 days',
-          style: TextStyle(fontSize: 56, fontWeight: FontWeight.w800, height: 1),
+          '75 DAYS',
+          style: TextStyle(
+            fontFamily: _bigFont,
+            fontSize: 92,
+            fontWeight: FontWeight.w800,
+            height: 1,
+          ),
         ),
         const SizedBox(height: 12),
         const Text(
@@ -240,7 +264,10 @@ class _TrackerPageState extends State<TrackerPage> with WidgetsBindingObserver {
         FilledButton(
           onPressed: _begin,
           style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(54)),
-          child: const Text('Start day 1 today', style: TextStyle(fontSize: 17)),
+          child: const Text(
+            'Start day 1 today',
+            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
+          ),
         ),
       ],
     );
@@ -256,6 +283,12 @@ class _TrackerPageState extends State<TrackerPage> with WidgetsBindingObserver {
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
       children: [
+        Text(
+          day == today ? 'Today' : 'Looking back',
+          textAlign: TextAlign.center,
+          style: const TextStyle(color: _muted, fontSize: 16),
+        ),
+        const SizedBox(height: 10),
         Row(
           children: [
             IconButton(
@@ -263,14 +296,10 @@ class _TrackerPageState extends State<TrackerPage> with WidgetsBindingObserver {
               onPressed: day > 1
                   ? () => setState(() => _viewing = day - 1)
                   : null,
-              icon: const Icon(Icons.chevron_left),
+              icon: const Icon(Icons.chevron_left, size: 30),
             ),
             Expanded(
-              child: Text(
-                day == today ? 'Today' : 'Looking back',
-                textAlign: TextAlign.center,
-                style: const TextStyle(color: _muted, fontSize: 15),
-              ),
+              child: Center(child: DayRing(day: day, done: count)),
             ),
             IconButton(
               tooltip: 'Next day',
@@ -279,43 +308,23 @@ class _TrackerPageState extends State<TrackerPage> with WidgetsBindingObserver {
                       () => _viewing = day + 1 == today ? null : day + 1,
                     )
                   : null,
-              icon: const Icon(Icons.chevron_right),
+              icon: const Icon(Icons.chevron_right, size: 30),
             ),
           ],
         ),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.baseline,
-          textBaseline: TextBaseline.alphabetic,
-          children: [
-            Text(
-              'Day $day',
-              style: const TextStyle(fontSize: 56, fontWeight: FontWeight.w800),
-            ),
-            const SizedBox(width: 10),
-            const Text(
-              'of $totalDays',
-              style: TextStyle(fontSize: 20, color: _muted),
-            ),
-          ],
-        ),
-        const SizedBox(height: 8),
-        ClipRRect(
-          borderRadius: BorderRadius.circular(4),
-          child: LinearProgressIndicator(
-            value: count / tasks.length,
-            minHeight: 8,
-            color: _accent,
-            backgroundColor: _line,
-          ),
-        ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 12),
         Text(
           count == tasks.length
               ? 'Day $day is done.'
               : '$count of ${tasks.length} done',
-          style: const TextStyle(color: _muted, fontSize: 15),
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            color: count == tasks.length ? Colors.white : _muted,
+            fontSize: 17,
+            fontWeight: FontWeight.w600,
+          ),
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 20),
         if (_challenge.finished)
           _notice('You finished all $totalDays days.', _accent, const [])
         else if (missed != null)
@@ -333,7 +342,7 @@ class _TrackerPageState extends State<TrackerPage> with WidgetsBindingObserver {
         const SizedBox(height: 28),
         const Text(
           'All 75 days',
-          style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+          style: _heading,
         ),
         const SizedBox(height: 12),
         _dayGrid(day, today),
@@ -341,7 +350,7 @@ class _TrackerPageState extends State<TrackerPage> with WidgetsBindingObserver {
           const SizedBox(height: 28),
           const Text(
             'Photos',
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+            style: _heading,
           ),
           const SizedBox(height: 12),
           _photoStrip(),
@@ -386,21 +395,26 @@ class _TrackerPageState extends State<TrackerPage> with WidgetsBindingObserver {
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Material(
-        color: _card,
+        color: done ? _cardDone : _card,
+        animationDuration: _motion(context, 250),
         borderRadius: BorderRadius.circular(12),
         clipBehavior: Clip.antiAlias,
         child: ListTile(
           contentPadding: const EdgeInsets.symmetric(horizontal: 14),
           onTap: () =>
               _update(() => _challenge.setDone(day, task.id, !done)),
-          leading: Icon(
-            done ? Icons.check_circle : Icons.circle_outlined,
-            color: done ? _accent : _muted,
-            size: 28,
+          leading: _Pop(
+            on: done,
+            from: 0.3,
+            child: Icon(
+              done ? Icons.check_circle : Icons.circle_outlined,
+              color: done ? _accent : _muted,
+              size: 32,
+            ),
           ),
           title: Text(
             task.title,
-            style: TextStyle(fontSize: 17, color: done ? _muted : null),
+            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
           ),
           subtitle: Text(task.detail, style: const TextStyle(color: _muted)),
           trailing: isPhoto
@@ -449,7 +463,7 @@ class _TrackerPageState extends State<TrackerPage> with WidgetsBindingObserver {
             child: Container(
               alignment: Alignment.center,
               decoration: BoxDecoration(
-                color: _challenge.isComplete(d) ? _accent : _card,
+                color: _challenge.isComplete(d) ? _fill : _card,
                 borderRadius: BorderRadius.circular(6),
                 border: Border.all(
                   width: d == viewing ? 2 : 1,
@@ -464,9 +478,8 @@ class _TrackerPageState extends State<TrackerPage> with WidgetsBindingObserver {
                 '$d',
                 style: TextStyle(
                   fontSize: 12,
-                  color: _challenge.isComplete(d)
-                      ? _bg
-                      : d <= today
+                  fontWeight: FontWeight.w600,
+                  color: _challenge.isComplete(d) || d <= today
                       ? Colors.white
                       : _muted,
                 ),
@@ -506,4 +519,124 @@ class _TrackerPageState extends State<TrackerPage> with WidgetsBindingObserver {
       ),
     );
   }
+}
+
+/// Animation length, or none if the phone is set to reduce motion.
+Duration _motion(BuildContext context, int ms) =>
+    MediaQuery.disableAnimationsOf(context)
+    ? Duration.zero
+    : Duration(milliseconds: ms);
+
+/// Bounces its child when [on] becomes true.
+class _Pop extends StatelessWidget {
+  const _Pop({required this.on, required this.from, required this.child});
+
+  final bool on;
+  final double from;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return TweenAnimationBuilder<double>(
+      key: ValueKey(on),
+      tween: Tween(begin: on ? from : 1, end: 1),
+      duration: _motion(context, 650),
+      curve: Curves.elasticOut,
+      builder: (_, scale, child) => Transform.scale(scale: scale, child: child),
+      child: child,
+    );
+  }
+}
+
+/// The big ring: one segment per task, with the day number inside.
+class DayRing extends StatelessWidget {
+  const DayRing({super.key, required this.day, required this.done});
+
+  final int day;
+  final int done;
+
+  @override
+  Widget build(BuildContext context) {
+    return _Pop(
+      on: done == tasks.length,
+      from: 0.85,
+      child: TweenAnimationBuilder<double>(
+        tween: Tween(end: done.toDouble()),
+        duration: _motion(context, 450),
+        curve: Curves.easeOutCubic,
+        builder: (_, value, child) => CustomPaint(
+          painter: _RingPainter(value, tasks.length),
+          child: child,
+        ),
+        child: SizedBox.square(
+          dimension: 232,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const Text(
+                'DAY',
+                style: TextStyle(
+                  fontFamily: _bigFont,
+                  fontSize: 26,
+                  height: 1,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              Text(
+                '$day',
+                style: const TextStyle(
+                  fontFamily: _bigFont,
+                  fontSize: 104,
+                  height: 0.95,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              const Text(
+                'of $totalDays',
+                style: TextStyle(fontSize: 18, color: _muted),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _RingPainter extends CustomPainter {
+  const _RingPainter(this.value, this.segments);
+
+  final double value;
+  final int segments;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const width = 16.0;
+    const gap = 0.16;
+    final rect = (Offset.zero & size).deflate(width / 2);
+    final step = 2 * math.pi / segments;
+    final sweep = step - gap;
+    final paint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = width;
+
+    for (var i = 0; i < segments; i++) {
+      final start = -math.pi / 2 + i * step + gap / 2;
+      canvas.drawArc(rect, start, sweep, false, paint..color = _line);
+      final filled = (value - i).clamp(0.0, 1.0);
+      if (filled > 0) {
+        canvas.drawArc(
+          rect,
+          start,
+          sweep * filled,
+          false,
+          paint..color = _accent,
+        );
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_RingPainter old) =>
+      old.value != value || old.segments != segments;
 }

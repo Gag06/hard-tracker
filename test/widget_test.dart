@@ -21,9 +21,10 @@ void main() {
     await tester.scrollUntilVisible(find.text('Start day 1 today'), 100);
     await tester.tap(find.text('Start day 1 today'));
     await tester.pump();
-    expect(find.text('Day 1'), findsOneWidget);
+    expect(find.text('of 75'), findsOneWidget);
+    await tester.ensureVisible(find.text('No alcohol'));
     await tester.tap(find.text('No alcohol'));
-    await tester.pump();
+    await tester.pumpAndSettle();
     expect(find.text('1 of 7 done'), findsOneWidget);
   });
 }
