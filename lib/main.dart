@@ -144,10 +144,21 @@ class _TrackerPageState extends State<TrackerPage> with WidgetsBindingObserver {
     }
   }
 
+  Future<void> _flipPhoto(int day) async {
+    try {
+      final data = await flipPhoto(_challenge.photoKey(day));
+      if (data == null || !mounted) return;
+      setState(() => _photos[day] = _decode(data));
+    } catch (_) {
+      if (mounted) _message("Couldn't flip that photo.");
+    }
+  }
+
   void _openPhoto(int day) {
     showDialog<void>(
       context: context,
-      builder: (context) => Dialog(
+      builder: (context) => StatefulBuilder(
+        builder: (context, refresh) => Dialog(
         clipBehavior: Clip.antiAlias,
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -156,11 +167,19 @@ class _TrackerPageState extends State<TrackerPage> with WidgetsBindingObserver {
             Padding(
               padding: const EdgeInsets.all(8),
               child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Padding(
                     padding: const EdgeInsets.only(left: 12),
                     child: Text('Day $day'),
+                  ),
+                  const Spacer(),
+                  TextButton.icon(
+                    onPressed: () async {
+                      await _flipPhoto(day);
+                      if (context.mounted) refresh(() {});
+                    },
+                    icon: const Icon(Icons.flip),
+                    label: const Text('Flip'),
                   ),
                   TextButton(
                     onPressed: () => Navigator.pop(context),
@@ -171,6 +190,7 @@ class _TrackerPageState extends State<TrackerPage> with WidgetsBindingObserver {
             ),
           ],
         ),
+      ),
       ),
     );
   }

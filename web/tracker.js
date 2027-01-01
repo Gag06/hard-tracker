@@ -36,6 +36,22 @@
     load: () => localStorage.getItem(KEY),
     save: (json) => localStorage.setItem(KEY, json),
     getPhoto: (key) => run('readonly', (s) => s.get(key)),
+    // Mirrors a saved photo left to right, saves it, returns it.
+    flipPhoto: async (key) => {
+      const img = new Image();
+      img.src = await run('readonly', (s) => s.get(key));
+      await img.decode();
+      const c = document.createElement('canvas');
+      c.width = img.naturalWidth;
+      c.height = img.naturalHeight;
+      const g = c.getContext('2d');
+      g.translate(c.width, 0);
+      g.scale(-1, 1);
+      g.drawImage(img, 0, 0);
+      const data = c.toDataURL('image/jpeg', 0.9);
+      await run('readwrite', (s) => s.put(data, key));
+      return data;
+    },
     // Opens the camera/photo picker, saves the photo, returns it (null if cancelled).
     pickPhoto: (key) => new Promise((ok, bad) => {
       const input = document.createElement('input');
