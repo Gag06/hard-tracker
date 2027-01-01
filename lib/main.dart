@@ -18,6 +18,47 @@ const _warn = Color(0xFFFFB45C);
 
 const _bigFont = 'BarlowCondensed';
 
+const _notePrompt =
+    'Make notes of any challenges, insights, or breakthroughs you achieve.';
+
+const _taskIcons = {
+  'diet': Icons.restaurant,
+  'alcohol': Icons.no_drinks,
+  'workout1': Icons.fitness_center,
+  'workout2': Icons.directions_run,
+  'water': Icons.water_drop,
+  'read': Icons.menu_book,
+  photoTaskId: Icons.accessibility_new,
+};
+
+const _weekdays = [
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
+  'Sunday',
+];
+
+const _months = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
+
+String _formatDate(DateTime d) =>
+    '${_weekdays[d.weekday - 1]}, ${_months[d.month - 1]} ${d.day}';
+
 const _heading = TextStyle(
   fontFamily: _bigFont,
   fontSize: 26,
@@ -137,7 +178,9 @@ class _TrackerPageState extends State<TrackerPage> with WidgetsBindingObserver {
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Start over at day 1?'),
-        content: const Text('This clears your checklist. It can\'t be undone.'),
+        content: const Text(
+          'This clears your checklist and notes. It can\'t be undone.',
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
@@ -220,6 +263,7 @@ class _TrackerPageState extends State<TrackerPage> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      bottomNavigationBar: _challenge.start == null ? null : _notesBar(),
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
@@ -235,6 +279,8 @@ class _TrackerPageState extends State<TrackerPage> with WidgetsBindingObserver {
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 48, 20, 32),
       children: [
+        const Align(alignment: Alignment.centerLeft, child: Logo(height: 56)),
+        const SizedBox(height: 32),
         const Text(
           '75 DAYS',
           style: TextStyle(
@@ -289,7 +335,7 @@ class _TrackerPageState extends State<TrackerPage> with WidgetsBindingObserver {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(day == today ? 'Today' : 'Looking back', style: _heading),
+            const Flexible(child: Logo(height: 44)),
             OutlinedButton.icon(
               onPressed: () => _openCalendar(day, today),
               style: OutlinedButton.styleFrom(
@@ -301,7 +347,19 @@ class _TrackerPageState extends State<TrackerPage> with WidgetsBindingObserver {
             ),
           ],
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: 20),
+        Text(
+          _formatDate(_challenge.dateOf(day)),
+          textAlign: TextAlign.center,
+          style: _heading,
+        ),
+        if (day != today)
+          const Text(
+            'Looking back',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: _muted, fontSize: 16),
+          ),
+        const SizedBox(height: 12),
         Row(
           children: [
             IconButton(
@@ -409,45 +467,143 @@ class _TrackerPageState extends State<TrackerPage> with WidgetsBindingObserver {
           contentPadding: const EdgeInsets.symmetric(horizontal: 14),
           onTap: () =>
               _update(() => _challenge.setDone(day, task.id, !done)),
-          leading: _Pop(
-            on: done,
-            from: 0.3,
-            child: Icon(
-              done ? Icons.check_circle : Icons.circle_outlined,
-              color: done ? _accent : _muted,
-              size: 32,
-            ),
+          leading: Icon(
+            _taskIcons[task.id],
+            color: done ? Colors.white : _muted,
+            size: 28,
           ),
           title: Text(
             task.title,
             style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
           ),
           subtitle: Text(task.detail, style: const TextStyle(color: _muted)),
-          trailing: isPhoto
-              ? Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (photo != null)
-                      GestureDetector(
-                        onTap: () => _openPhoto(day),
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(6),
-                          child: Image.memory(
-                            photo,
-                            width: 40,
-                            height: 40,
-                            fit: BoxFit.cover,
-                          ),
-                        ),
-                      ),
-                    IconButton(
-                      tooltip: 'Add photo',
-                      onPressed: () => _addPhoto(day),
-                      icon: const Icon(Icons.photo_camera_outlined),
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (photo != null)
+                GestureDetector(
+                  onTap: () => _openPhoto(day),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(6),
+                    child: Image.memory(
+                      photo,
+                      width: 40,
+                      height: 40,
+                      fit: BoxFit.cover,
                     ),
-                  ],
-                )
-              : null,
+                  ),
+                ),
+              if (isPhoto)
+                IconButton(
+                  tooltip: 'Add photo',
+                  onPressed: () => _addPhoto(day),
+                  icon: const Icon(Icons.photo_camera, color: Colors.white),
+                ),
+              _Pop(
+                on: done,
+                from: 0.3,
+                child: Icon(
+                  done ? Icons.check_circle : Icons.circle_outlined,
+                  color: done ? _accent : _muted,
+                  size: 32,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Stays at the bottom of the screen while the checklist scrolls.
+  Widget _notesBar() {
+    final today = _challenge.today(DateTime.now());
+    final day = (_viewing ?? today).clamp(1, today);
+    final note = _challenge.notes[day];
+
+    return Material(
+      color: _card,
+      shape: const Border(top: BorderSide(color: _line)),
+      child: SafeArea(
+        top: false,
+        child: Center(
+          heightFactor: 1,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 520),
+            child: ListTile(
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 20,
+                vertical: 4,
+              ),
+              onTap: () => _editNote(day),
+              leading: const Icon(Icons.edit_note, size: 32),
+              title: const Text(
+                'Notes for the day',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
+              ),
+              subtitle: Text(
+                note ?? _notePrompt,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(color: note == null ? _muted : Colors.white),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _editNote(int day) {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: _card,
+      builder: (context) => Padding(
+        // Keeps the box above the keyboard.
+        padding: EdgeInsets.fromLTRB(
+          20,
+          20,
+          20,
+          20 + MediaQuery.viewInsetsOf(context).bottom,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Day $day notes', style: _heading),
+            const SizedBox(height: 4),
+            const Text(
+              _notePrompt,
+              style: TextStyle(color: _muted, fontSize: 16),
+            ),
+            const SizedBox(height: 16),
+            TextFormField(
+              initialValue: _challenge.notes[day],
+              autofocus: true,
+              minLines: 5,
+              maxLines: 8,
+              textCapitalization: TextCapitalization.sentences,
+              style: const TextStyle(fontSize: 17),
+              decoration: const InputDecoration(
+                filled: true,
+                fillColor: _bg,
+                hintText: 'Write here',
+                border: OutlineInputBorder(),
+              ),
+              // Saves as you type.
+              onChanged: (text) =>
+                  _update(() => _challenge.setNote(day, text)),
+            ),
+            const SizedBox(height: 16),
+            FilledButton(
+              onPressed: () => Navigator.pop(context),
+              style: FilledButton.styleFrom(
+                minimumSize: const Size.fromHeight(52),
+              ),
+              child: const Text('Done', style: TextStyle(fontSize: 18)),
+            ),
+          ],
         ),
       ),
     );
@@ -624,6 +780,95 @@ class _Key extends StatelessWidget {
       ],
     );
   }
+}
+
+/// A red hexagon with a check breaking out of it, next to the app's name.
+class Logo extends StatelessWidget {
+  const Logo({super.key, required this.height});
+
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      label: 'Hard Tracker',
+      excludeSemantics: true,
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            CustomPaint(
+              size: Size.square(height),
+              painter: const _LogoPainter(),
+            ),
+            SizedBox(width: height * 0.22),
+            Text(
+              'HARD\nTRACKER',
+              style: TextStyle(
+                fontFamily: _bigFont,
+                fontSize: height * 0.54,
+                height: 0.88,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _LogoPainter extends CustomPainter {
+  const _LogoPainter();
+
+  Path _path(List<Offset> points, double s, {bool close = true}) => Path()
+    ..addPolygon([for (final p in points) p * s], close);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final s = size.width;
+    const hexagon = [
+      Offset(0.48, 0.02),
+      Offset(0.90, 0.26),
+      Offset(0.90, 0.74),
+      Offset(0.48, 0.98),
+      Offset(0.06, 0.74),
+      Offset(0.06, 0.26),
+    ];
+    const lowerHalf = [
+      Offset(0.90, 0.26),
+      Offset(0.90, 0.74),
+      Offset(0.48, 0.98),
+      Offset(0.06, 0.74),
+    ];
+    const check = [Offset(0.27, 0.50), Offset(0.45, 0.68), Offset(0.96, 0.16)];
+
+    canvas.drawPath(_path(hexagon, s), Paint()..color = _accent);
+    canvas.drawPath(
+      _path(lowerHalf, s),
+      Paint()..color = const Color(0xFF7D0A12),
+    );
+    final stroke = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeJoin = StrokeJoin.miter;
+    final line = _path(check, s, close: false);
+    canvas.drawPath(
+      line,
+      stroke
+        ..color = _bg
+        ..strokeWidth = s * 0.25,
+    );
+    canvas.drawPath(
+      line,
+      stroke
+        ..color = Colors.white
+        ..strokeWidth = s * 0.14,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_LogoPainter old) => false;
 }
 
 /// Animation length, or none if the phone is set to reduce motion.
